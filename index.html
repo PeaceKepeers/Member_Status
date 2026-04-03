@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Peace Keeper Status Verification</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #3498db);
+            padding: 30px 20px;
+            text-align: center;
+            color: white;
+        }
+        
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header p { font-size: 14px; opacity: 0.9; }
+        
+        .status-section { padding: 30px; text-align: center; }
+        
+        .loading { text-align: center; padding: 40px; }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .member-name {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .member-id {
+            font-size: 14px;
+            color: #7f8c8d;
+            font-family: monospace;
+            margin-bottom: 20px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 18px;
+            margin: 15px 0;
+        }
+        
+        .status-active { background: #d4edda; color: #155724; border: 2px solid #28a745; }
+        .status-pending { background: #fff3cd; color: #856404; border: 2px solid #ffc107; }
+        .status-inactive { background: #f8d7da; color: #721c24; border: 2px solid #dc3545; }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        
+        .info-label { color: #7f8c8d; font-size: 14px; }
+        .info-value { font-weight: 600; color: #2c3e50; }
+        
+        .footer {
+            background: #f8f9fa;
+            padding: 15px;
+            text-align: center;
+            font-size: 12px;
+            color: #95a5a6;
+            border-top: 1px solid #ecf0f1;
+        }
+        
+        .error-box {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+        }
+        
+        .logo {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 15px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        
+        .logo img {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="mainContainer">
+        <div class="header">
+            <div class="logo">
+                <img src="https://raw.githubusercontent.com/addisketemapeace-source/logo/main/peace%20logo.png" alt="Logo">
+            </div>
+            <h1>Peace Keeper Verification</h1>
+            <p>Addis Ababa Peace & Security Bureau</p>
+        </div>
+        
+        <div class="status-section" id="statusSection">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading member information...</p>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>Official verification system | Scan QR code on ID card</p>
+        </div>
+    </div>
+    
+    <script>
+        // Get member ID from URL parameter
+        var urlParams = new URLSearchParams(window.location.search);
+        var memberId = urlParams.get('id');
+        
+        // Your Google Apps Script Web App URL (deployed URL)
+        var API_URL = 'https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec';
+        
+        if (!memberId) {
+            showError('No member ID found in QR code. Please scan a valid ID card.');
+        } else {
+            verifyMemberStatus(memberId);
+        }
+        
+        function verifyMemberStatus(memberId) {
+            // Call Google Apps Script via fetch
+            fetch(API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId))
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayStatus(data);
+                    } else {
+                        showError(data.message || 'Member not found');
+                    }
+                })
+                .catch(error => {
+                    showError('Network error: ' + error.message);
+                });
+        }
+        
+        function displayStatus(member) {
+            var section = document.getElementById('statusSection');
+            
+            var statusClass = '';
+            if (member.isActive) {
+                statusClass = 'status-active';
+            } else if (member.status === 'Pending') {
+                statusClass = 'status-pending';
+            } else {
+                statusClass = 'status-inactive';
+            }
+            
+            var html = `
+                <div class="status-card">
+                    <div class="member-name">${escapeHtml(member.fullName)}</div>
+                    <div class="member-id">ID: ${escapeHtml(member.memberId)}</div>
+                    
+                    <div class="status-badge ${statusClass}">
+                        ${member.isActive ? '✓ ACTIVE' : (member.status === 'Pending' ? '⏳ PENDING' : '✗ INACTIVE')}
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Status:</span>
+                        <span class="info-value" style="color: ${member.isActive ? '#28a745' : '#dc3545'}">
+                            ${escapeHtml(member.status)}
+                        </span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Sub City:</span>
+                        <span class="info-value">${escapeHtml(member.subCity || 'N/A')}</span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">District:</span>
+                        <span class="info-value">${escapeHtml(member.district || 'N/A')}</span>
+                    </div>
+                </div>
+                
+                ${!member.isActive ? `
+                    <div class="error-box">
+                        <strong>⚠️ Attention</strong><br>
+                        This peace keeper is currently <strong>${member.status}</strong>. 
+                        Please contact the district office for more information.
+                    </div>
+                ` : `
+                    <div style="background: #d4edda; padding: 15px; border-radius: 12px; text-align: center; color: #155724;">
+                        <strong>✓ Verified Active Member</strong><br>
+                        This peace keeper is authorized and in good standing.
+                    </div>
+                `}
+                
+                <button class="button" onclick="window.location.href='/'">
+                    <i class="fas fa-redo"></i> Scan Another Card
+                </button>
+            `;
+            
+            section.innerHTML = html;
+        }
+        
+        function showError(message) {
+            var section = document.getElementById('statusSection');
+            section.innerHTML = `
+                <div class="error-box">
+                    <strong>❌ Verification Failed</strong><br>
+                    ${escapeHtml(message)}
+                    <br><br>
+                    <button class="button" onclick="window.location.href='/'">
+                        Try Again
+                    </button>
+                </div>
+            `;
+        }
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
