@@ -180,8 +180,9 @@
         var urlParams = new URLSearchParams(window.location.search);
         var memberId = urlParams.get('id');
         
-        // Your Google Apps Script Web App URL (deployed URL)
-        var API_URL = 'https://script.google.com/macros/s/AKfycbwlpjJLHA64k1FY7h6hWqPk7439ALN-hqFJaGnVIMU9I6NAQ5Z4NUwML193ezdMHg/exec';
+        // Your Google Apps Script Web App URL (DEPLOYED URL)
+        // IMPORTANT: Replace with your actual deployed Apps Script URL
+        var API_URL = 'https://script.google.com/macros/s/AKfycbxuSPwLYuCSLqwViO8850Prj1xjok2760JIWmoI2lL8szb7wzHc4cio8eB2-bqpRVk/exec';
         
         if (!memberId) {
             showError('No member ID found in QR code. Please scan a valid ID card.');
@@ -190,19 +191,27 @@
         }
         
         function verifyMemberStatus(memberId) {
-            // Call Google Apps Script via fetch
-            fetch(API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId))
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        displayStatus(data);
-                    } else {
-                        showError(data.message || 'Member not found');
-                    }
-                })
-                .catch(error => {
-                    showError('Network error: ' + error.message);
-                });
+            // Use JSONP or CORS-friendly approach
+            var callbackName = 'jsonp_callback_' + Date.now();
+            
+            window[callbackName] = function(data) {
+                delete window[callbackName];
+                document.body.removeChild(script);
+                
+                if (data.success) {
+                    displayStatus(data);
+                } else {
+                    showError(data.message || 'Member not found');
+                }
+            };
+            
+            var script = document.createElement('script');
+            script.src = API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId) + '&callback=' + callbackName;
+            script.onerror = function() {
+                delete window[callbackName];
+                showError('Network error. Please check your connection and try again.');
+            };
+            document.body.appendChild(script);
         }
         
         function displayStatus(member) {
@@ -257,7 +266,7 @@
                     </div>
                 `}
                 
-                <button class="button" onclick="window.location.href='/'">
+                <button class="button" onclick="window.location.href=window.location.pathname">
                     <i class="fas fa-redo"></i> Scan Another Card
                 </button>
             `;
@@ -272,7 +281,7 @@
                     <strong>❌ Verification Failed</strong><br>
                     ${escapeHtml(message)}
                     <br><br>
-                    <button class="button" onclick="window.location.href='/'">
+                    <button class="button" onclick="window.location.href=window.location.pathname">
                         Try Again
                     </button>
                 </div>
