@@ -180,25 +180,13 @@
         var urlParams = new URLSearchParams(window.location.search);
         var memberId = urlParams.get('id');
         
-        // Debug: Log the URL and member ID
+        // IMPORTANT: Replace YOUR_SCRIPT_ID with your actual Google Apps Script deployment ID
+        // Example: 'AKfycbxxxxx'
+        var API_URL = 'https://script.google.com/macros/s/AKfycbzeVDv2Yyf8Ljr4yFOuixkKQdJ6bmlwR4cZpJA3oQ5XpKizFo4Jt0bpS0sGqc9UJzrs/exec';
+        
         console.log('Current URL:', window.location.href);
         console.log('Member ID from URL:', memberId);
-        
-        // Your Google Apps Script Web App URL (REPLACE WITH YOUR ACTUAL URL)
-        var API_URL = 'https://script.google.com/macros/s/AKfycbxuSPwLYuCSLqwViO8850Prj1xjok2760JIWmoI2lL8szb7wzHc4cio8eB2-bqpRVk/exec';
-        
-        if (!memberId) {
-            // Try to get from hash or path as fallback
-            var hash = window.location.hash.substring(1);
-            var pathParts = window.location.pathname.split('/');
-            var lastPathPart = pathParts[pathParts.length - 1];
-            
-            if (hash) memberId = hash;
-            else if (lastPathPart && lastPathPart.includes('id=')) memberId = lastPathPart.split('=')[1];
-            else if (lastPathPart && !isNaN(lastPathPart)) memberId = lastPathPart;
-            
-            console.log('Fallback member ID:', memberId);
-        }
+        console.log('API URL:', API_URL);
         
         if (!memberId) {
             showError('No member ID found in QR code. Please scan a valid ID card.');
@@ -207,7 +195,6 @@
         }
         
         function verifyMemberStatus(memberId) {
-            // Show loading
             var section = document.getElementById('statusSection');
             section.innerHTML = `
                 <div class="loading">
@@ -216,27 +203,32 @@
                 </div>
             `;
             
-            // Use JSONP to avoid CORS
-            var callbackName = 'jsonp_callback_' + Date.now();
+            // Use fetch with CORS mode
+            var apiUrl = API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId);
+            console.log('Fetching:', apiUrl);
             
-            window[callbackName] = function(data) {
-                delete window[callbackName];
-                document.body.removeChild(script);
-                
+            fetch(apiUrl, {
+                mode: 'cors',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(function(response) {
+                console.log('Response status:', response.status);
+                return response.json();
+            })
+            .then(function(data) {
+                console.log('Response data:', data);
                 if (data.success) {
                     displayStatus(data);
                 } else {
                     showError(data.message || 'Member not found');
                 }
-            };
-            
-            var script = document.createElement('script');
-            script.src = API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId) + '&callback=' + callbackName;
-            script.onerror = function() {
-                delete window[callbackName];
-                showError('Network error. Please check your connection and try again.');
-            };
-            document.body.appendChild(script);
+            })
+            .catch(function(error) {
+                console.error('Fetch error:', error);
+                showError('Network error: ' + error.message + '. Please check your connection.');
+            });
         }
         
         function displayStatus(member) {
