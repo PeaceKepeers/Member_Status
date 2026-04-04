@@ -180,13 +180,11 @@
         var urlParams = new URLSearchParams(window.location.search);
         var memberId = urlParams.get('id');
         
-        // IMPORTANT: Replace YOUR_SCRIPT_ID with your actual Google Apps Script deployment ID
-        // Example: 'AKfycbxxxxx'
-        var API_URL = 'https://script.google.com/macros/s/AKfycbzeVDv2Yyf8Ljr4yFOuixkKQdJ6bmlwR4cZpJA3oQ5XpKizFo4Jt0bpS0sGqc9UJzrs/exec';
+        // Your Google Apps Script Web App URL
+        var API_URL = 'https://script.google.com/macros/s/AKfycbxfVveDOjJBTp4GiVblRvrlA-0id-_opLhETrOxIZSEddNmzpXZ2kDk7IQbn2b4eKgb/exec';
         
         console.log('Current URL:', window.location.href);
         console.log('Member ID from URL:', memberId);
-        console.log('API URL:', API_URL);
         
         if (!memberId) {
             showError('No member ID found in QR code. Please scan a valid ID card.');
@@ -203,32 +201,36 @@
                 </div>
             `;
             
-            // Use fetch with CORS mode
-            var apiUrl = API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId);
-            console.log('Fetching:', apiUrl);
+            // Use JSONP to bypass CORS
+            var callbackName = 'jsonp_callback_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
             
-            fetch(apiUrl, {
-                mode: 'cors',
-                headers: {
-                    'Accept': 'application/json'
+            window[callbackName] = function(data) {
+                console.log('JSONP response:', data);
+                delete window[callbackName];
+                if (document.getElementById('jsonp_script_' + callbackName)) {
+                    document.getElementById('jsonp_script_' + callbackName).remove();
                 }
-            })
-            .then(function(response) {
-                console.log('Response status:', response.status);
-                return response.json();
-            })
-            .then(function(data) {
-                console.log('Response data:', data);
-                if (data.success) {
+                
+                if (data && data.success) {
                     displayStatus(data);
                 } else {
-                    showError(data.message || 'Member not found');
+                    showError(data?.message || 'Member not found');
                 }
-            })
-            .catch(function(error) {
-                console.error('Fetch error:', error);
-                showError('Network error: ' + error.message + '. Please check your connection.');
-            });
+            };
+            
+            var scriptUrl = API_URL + '?action=getStatus&id=' + encodeURIComponent(memberId) + '&callback=' + callbackName;
+            console.log('JSONP URL:', scriptUrl);
+            
+            var script = document.createElement('script');
+            script.id = 'jsonp_script_' + callbackName;
+            script.src = scriptUrl;
+            script.onerror = function() {
+                console.error('JSONP script failed to load');
+                delete window[callbackName];
+                script.remove();
+                showError('Network error. Please check your connection and try again.');
+            };
+            document.body.appendChild(script);
         }
         
         function displayStatus(member) {
