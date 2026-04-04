@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>Peace Keeper Status Verification</title>
+    <title>Peace Keeper Verification</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -180,9 +180,25 @@
         var urlParams = new URLSearchParams(window.location.search);
         var memberId = urlParams.get('id');
         
-        // Your Google Apps Script Web App URL (DEPLOYED URL)
-        // IMPORTANT: Replace with your actual deployed Apps Script URL
+        // Debug: Log the URL and member ID
+        console.log('Current URL:', window.location.href);
+        console.log('Member ID from URL:', memberId);
+        
+        // Your Google Apps Script Web App URL (REPLACE WITH YOUR ACTUAL URL)
         var API_URL = 'https://script.google.com/macros/s/AKfycbxuSPwLYuCSLqwViO8850Prj1xjok2760JIWmoI2lL8szb7wzHc4cio8eB2-bqpRVk/exec';
+        
+        if (!memberId) {
+            // Try to get from hash or path as fallback
+            var hash = window.location.hash.substring(1);
+            var pathParts = window.location.pathname.split('/');
+            var lastPathPart = pathParts[pathParts.length - 1];
+            
+            if (hash) memberId = hash;
+            else if (lastPathPart && lastPathPart.includes('id=')) memberId = lastPathPart.split('=')[1];
+            else if (lastPathPart && !isNaN(lastPathPart)) memberId = lastPathPart;
+            
+            console.log('Fallback member ID:', memberId);
+        }
         
         if (!memberId) {
             showError('No member ID found in QR code. Please scan a valid ID card.');
@@ -191,7 +207,16 @@
         }
         
         function verifyMemberStatus(memberId) {
-            // Use JSONP or CORS-friendly approach
+            // Show loading
+            var section = document.getElementById('statusSection');
+            section.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Verifying member ID: ${escapeHtml(memberId)}...</p>
+                </div>
+            `;
+            
+            // Use JSONP to avoid CORS
             var callbackName = 'jsonp_callback_' + Date.now();
             
             window[callbackName] = function(data) {
